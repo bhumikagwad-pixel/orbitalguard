@@ -1,11 +1,12 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CheckCircle2, Play, Sliders } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Play, Sliders } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
-import { api, subscribeRunStream, type RunProgressFrame } from "@/lib/api";
+import { API_BASE_URL, api, subscribeRunStream, type RunProgressFrame } from "@/lib/api";
 import type { PrioritisationWeights } from "@/lib/types";
 
 const STAGES = [
@@ -120,6 +121,40 @@ export default function NewRunPage() {
         </p>
       </div>
 
+      {sourcesQuery.isError && (
+        <div className="bg-rose-950/40 border border-rose-500/40 rounded-xl p-4 flex items-start gap-3 text-xs text-rose-200">
+          <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-semibold text-rose-100">
+              Cannot reach the OrbitalGuard API backend ({API_BASE_URL})
+            </p>
+            <p className="text-rose-200/80">
+              The Launch button requires a live FastAPI backend to load catalog snapshots. Make sure
+              your backend server is running and{" "}
+              <code className="font-mono">NEXT_PUBLIC_API_BASE_URL</code> /{" "}
+              <code className="font-mono">API_CORS_ORIGINS</code> are configured.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {!sourcesQuery.isLoading && !sourcesQuery.isError && sources.length === 0 && (
+        <div className="bg-amber-950/40 border border-amber-500/40 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-200">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+            <span>
+              No catalog snapshots found yet. Load a TLE/OMM catalog first before launching a screening run.
+            </span>
+          </div>
+          <Link
+            href="/catalog"
+            className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold"
+          >
+            Go to Catalog →
+          </Link>
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} className="space-y-6">
         <div className="bg-panel border border-slate-800 rounded-xl p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
@@ -130,6 +165,15 @@ export default function NewRunPage() {
               className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white"
               required
             >
+              {sources.length === 0 && (
+                <option value="">
+                  {sourcesQuery.isLoading
+                    ? "Loading catalog snapshots..."
+                    : sourcesQuery.isError
+                      ? "Backend unreachable (check API URL)"
+                      : "No catalog snapshots ingested"}
+                </option>
+              )}
               {sources.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.source_name} ({s.accepted_count} objects • {s.format})
@@ -249,11 +293,17 @@ export default function NewRunPage() {
           </div>
         </div>
 
+        {launchMutation.isError && (
+          <p className="text-xs text-rose-400 text-right">
+            {(launchMutation.error as Error).message}
+          </p>
+        )}
+
         <div className="flex items-center justify-end gap-3">
           <button
             type="submit"
             disabled={!sourceId || launchMutation.isPending || Boolean(activeRunId)}
-            className="px-5 py-2.5 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-semibold text-sm flex items-center gap-2"
+            className="px-5 py-2.5 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-50 disabled:cursor-not-allowed text-slate-950 font-semibold text-sm flex items-center gap-2"
           >
             <Play className="h-4 w-4" />
             {launchMutation.isPending ? "Launching..." : "Launch Screening Pipeline"}
