@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+import traceback
 from collections import defaultdict, deque
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -92,7 +93,24 @@ def create_app() -> FastAPI:
             bucket.append(now)
 
         start = time.perf_counter()
-        response: Response = await call_next(request)  # type: ignore[operator]
+        try:
+            response: Response = await call_next(request)  # type: ignore[operator]
+        except Exception as exc:
+            tb = traceback.format_exc()
+            logger.error(
+                "unhandled_http_exception",
+                method=request.method,
+                path=path,
+                error=repr(exc),
+                traceback=tb,
+            )
+            return JSONResponse(
+                status_code=500,
+                content={
+                    "detail": f"{type(exc).__name__}: {exc}",
+                    "traceback_tail": tb.splitlines()[-10:],
+                },
+            )
         elapsed_ms = (time.perf_counter() - start) * 1000.0
 
         # Production security headers

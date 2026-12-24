@@ -44,6 +44,7 @@ from orbitalguard_api.services.run_service import (
     build_run_out,
     create_queued_run,
     create_replay_run,
+    execute_screening_run,
 )
 from orbitalguard_api.services.state_sync import pull_sqlite_snapshot, push_sqlite_snapshot
 from orbitalguard_api.workers.celery_app import celery_app
@@ -53,9 +54,10 @@ from orbitalguard_core.constants import ADVISORY_NOTICE
 router = APIRouter(prefix="/api/v1/runs", tags=["runs"])
 
 
-def _dispatch_run_task(run_id: uuid.UUID) -> None:
+def _dispatch_run_task(db: Session, run_id: uuid.UUID) -> None:
     if get_settings().celery_task_always_eager:
-        celery_app.conf.task_always_eager = True
+        execute_screening_run(db=db, run_id=run_id)
+        return
     execute_run_task.delay(str(run_id))
 
 
@@ -70,7 +72,7 @@ def create_run(
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
-    _dispatch_run_task(run.id)
+    _dispatch_run_task(db, run.id)
     db.refresh(run)
     if get_settings().celery_task_always_eager:
         push_sqlite_snapshot()
@@ -98,7 +100,7 @@ def replay_run(
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
-    _dispatch_run_task(replay.id)
+    _dispatch_run_task(db, replay.id)
     db.refresh(replay)
     if get_settings().celery_task_always_eager:
         push_sqlite_snapshot()

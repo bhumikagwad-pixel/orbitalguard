@@ -305,11 +305,14 @@ def execute_screening_run(db: Session, run_id: uuid.UUID) -> AnalysisRun:
         evaluate_alerts_for_run(db, run.id)
         return run
     except Exception as exc:
-        run.status = "FAILED"
-        run.stage = "FAILED"
-        run.error_message = str(exc)
-        run.runtime_ms = (time.perf_counter() - t_start) * 1000.0
-        db.commit()
+        db.rollback()
+        failed_run = db.get(AnalysisRun, run_id)
+        if failed_run is not None:
+            failed_run.status = "FAILED"
+            failed_run.stage = "FAILED"
+            failed_run.error_message = str(exc)
+            failed_run.runtime_ms = (time.perf_counter() - t_start) * 1000.0
+            db.commit()
         RUNS_TOTAL.labels(status="FAILED").inc()
         publish_run_stage(run.id, "FAILED", "FAILED", detail=str(exc))
         raise

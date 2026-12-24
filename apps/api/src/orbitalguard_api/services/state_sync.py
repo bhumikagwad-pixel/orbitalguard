@@ -30,10 +30,10 @@ def _sqlite_path() -> Path | None:
 
 def _headers() -> dict[str, str]:
     key = get_settings().supabase_service_role_key
-    return {
-        "apikey": key,
-        "Authorization": f"Bearer {key}",
-    }
+    headers = {"apikey": key}
+    if key.startswith("eyJ"):
+        headers["Authorization"] = f"Bearer {key}"
+    return headers
 
 
 def pull_sqlite_snapshot() -> bool:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import uuid
 from collections.abc import AsyncGenerator
 
@@ -22,12 +23,15 @@ def publish_run_stage(
     status: str,
     detail: str | None = None,
 ) -> None:
-    """Publish a stage transition to Redis Pub/Sub (no-op if Redis unavailable)."""
+    """Publish a stage transition to Redis Pub/Sub (no-op on serverless or if Redis unavailable)."""
+    settings = get_settings()
+    if os.getenv("VERCEL") or settings.celery_task_always_eager:
+        return
     payload = json.dumps(
         {"run_id": str(run_id), "stage": stage, "status": status, "detail": detail}
     )
     try:
-        client = redis.Redis.from_url(get_settings().redis_url, socket_connect_timeout=0.5)
+        client = redis.Redis.from_url(settings.redis_url, socket_connect_timeout=0.5)
         client.publish(f"orbitalguard:run:{run_id}", payload)
         client.close()
     except Exception:
