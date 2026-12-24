@@ -58,6 +58,7 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        allow_private_network=True,
     )
 
     logger = structlog.get_logger("orbitalguard.http")
@@ -88,9 +89,6 @@ def create_app() -> FastAPI:
         start = time.perf_counter()
         response: Response = await call_next(request)  # type: ignore[operator]
         elapsed_ms = (time.perf_counter() - start) * 1000.0
-
-        if request.headers.get("access-control-request-private-network") == "true":
-            response.headers["Access-Control-Allow-Private-Network"] = "true"
 
         # Production security headers
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
