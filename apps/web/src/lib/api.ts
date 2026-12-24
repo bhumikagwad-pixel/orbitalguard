@@ -13,8 +13,16 @@ import type {
   WatchlistOut,
 } from "./types";
 
+const rawApiBase = process.env.NEXT_PUBLIC_API_BASE_URL;
 export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+  rawApiBase === "same-origin"
+    ? ""
+    : typeof window !== "undefined" &&
+        window.location.hostname !== "localhost" &&
+        window.location.hostname !== "127.0.0.1" &&
+        (!rawApiBase || rawApiBase.includes("localhost") || rawApiBase.includes("127.0.0.1"))
+      ? ""
+      : rawApiBase || "http://localhost:8000";
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const authHeaders: Record<string, string> = {};

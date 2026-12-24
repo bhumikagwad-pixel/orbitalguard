@@ -126,7 +126,7 @@ export default function NewRunPage() {
           <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
           <div className="space-y-1">
             <p className="font-semibold text-rose-100">
-              Cannot reach the OrbitalGuard API backend ({API_BASE_URL})
+              Cannot reach the OrbitalGuard API backend ({API_BASE_URL || "same-origin /api"})
             </p>
             <p className="text-rose-200/80">
               The Launch button requires a live FastAPI backend to load catalog snapshots. Make sure

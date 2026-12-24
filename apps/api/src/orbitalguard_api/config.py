@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,6 +17,18 @@ class Settings(BaseSettings):
     celery_broker_url: str = "redis://localhost:6379/0"
     celery_result_backend: str = "redis://localhost:6379/1"
     celery_task_always_eager: bool = False
+    auto_seed_demo: bool = False
+
+    @model_validator(mode="after")
+    def _configure_serverless_defaults(self) -> Settings:
+        if os.getenv("VERCEL"):
+            if self.database_url == "sqlite+pysqlite:///./orbitalguard_local.db":
+                self.database_url = "sqlite+pysqlite:////tmp/orbitalguard_local.db"
+            if "CELERY_TASK_ALWAYS_EAGER" not in os.environ:
+                self.celery_task_always_eager = True
+            if "AUTO_SEED_DEMO" not in os.environ:
+                self.auto_seed_demo = True
+        return self
     api_cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     alert_hmac_secret: str = "orbitalguard-dev-secret"
     log_level: str = "INFO"
