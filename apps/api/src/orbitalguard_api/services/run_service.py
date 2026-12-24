@@ -38,6 +38,7 @@ def create_queued_run(
     db: Session,
     payload: CreateRunRequest,
     owner_id: uuid.UUID | None = None,
+    run_id: uuid.UUID | None = None,
 ) -> AnalysisRun:
     source = db.get(DataSource, payload.source_id)
     if source is None:
@@ -81,6 +82,7 @@ def create_queued_run(
     }
 
     run = AnalysisRun(
+        id=run_id or uuid.uuid4(),
         source_id=source.id,
         watchlist_id=watchlist.id if watchlist else None,
         status="QUEUED",
@@ -208,6 +210,7 @@ def execute_screening_run(db: Session, run_id: uuid.UUID) -> AnalysisRun:
             obj_b_id, elem_b_id = elem_id_by_norad[cand.object_b_norad_id]
 
             db_ev = ConjunctionEvent(
+                id=uuid.uuid5(run.id, ev.event_key),
                 run_id=run.id,
                 object_a_id=obj_a_id,
                 object_b_id=obj_b_id,

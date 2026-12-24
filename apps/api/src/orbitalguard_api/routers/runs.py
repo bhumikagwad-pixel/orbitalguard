@@ -45,6 +45,7 @@ from orbitalguard_api.services.run_service import (
     create_queued_run,
     create_replay_run,
 )
+from orbitalguard_api.services.state_sync import pull_sqlite_snapshot, push_sqlite_snapshot
 from orbitalguard_api.workers.celery_app import celery_app
 from orbitalguard_api.workers.tasks import execute_run_task
 from orbitalguard_core.constants import ADVISORY_NOTICE
@@ -71,6 +72,8 @@ def create_run(
 
     _dispatch_run_task(run.id)
     db.refresh(run)
+    if get_settings().celery_task_always_eager:
+        push_sqlite_snapshot()
     return RunQueuedResponse(run_id=run.id, status=run.status, stage=run.stage)
 
 
@@ -97,6 +100,8 @@ def replay_run(
 
     _dispatch_run_task(replay.id)
     db.refresh(replay)
+    if get_settings().celery_task_always_eager:
+        push_sqlite_snapshot()
     return RunQueuedResponse(run_id=replay.id, status=replay.status, stage=replay.stage)
 
 
@@ -131,6 +136,13 @@ def get_run(
         .options(joinedload(AnalysisRun.source))
         .where(AnalysisRun.id == run_id)
     )
+    if run is None and pull_sqlite_snapshot():
+        db.expire_all()
+        run = db.scalar(
+            select(AnalysisRun)
+            .options(joinedload(AnalysisRun.source))
+            .where(AnalysisRun.id == run_id)
+        )
     if run is None:
         raise HTTPException(status_code=404, detail=f"Run {run_id} not found")
     ensure_resource_access(run.owner_id, user, f"Run {run_id} not found")
@@ -181,6 +193,9 @@ def list_run_events(
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> ConjunctionEventListResponse:
     run = db.get(AnalysisRun, run_id)
+    if run is None and pull_sqlite_snapshot():
+        db.expire_all()
+        run = db.get(AnalysisRun, run_id)
     if run is None:
         raise HTTPException(status_code=404, detail=f"Run {run_id} not found")
     ensure_resource_access(run.owner_id, user, f"Run {run_id} not found")
@@ -268,6 +283,9 @@ def get_run_benchmarks(
     user: Annotated[AuthenticatedUser | None, Depends(get_optional_user)],
 ) -> RunBenchmarksResponse:
     run = db.get(AnalysisRun, run_id)
+    if run is None and pull_sqlite_snapshot():
+        db.expire_all()
+        run = db.get(AnalysisRun, run_id)
     if run is None:
         raise HTTPException(status_code=404, detail=f"Run {run_id} not found")
     ensure_resource_access(run.owner_id, user, f"Run {run_id} not found")
@@ -340,6 +358,13 @@ def export_run(
         .options(joinedload(AnalysisRun.source))
         .where(AnalysisRun.id == run_id)
     )
+    if run is None and pull_sqlite_snapshot():
+        db.expire_all()
+        run = db.scalar(
+            select(AnalysisRun)
+            .options(joinedload(AnalysisRun.source))
+            .where(AnalysisRun.id == run_id)
+        )
     if run is None:
         raise HTTPException(status_code=404, detail=f"Run {run_id} not found")
     ensure_resource_access(run.owner_id, user, f"Run {run_id} not found")

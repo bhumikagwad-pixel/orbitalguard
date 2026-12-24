@@ -22,6 +22,7 @@ from orbitalguard_api.schemas import (
     EventGeometryOut,
     GeodeticPointOut,
 )
+from orbitalguard_api.services.state_sync import pull_sqlite_snapshot
 from orbitalguard_core.pipeline import compute_encounter_geometry
 from orbitalguard_core.schemas import OrbitalElementRecord
 
@@ -46,6 +47,20 @@ def get_event_detail(
         )
         .where(ConjunctionEvent.id == event_id)
     )
+    if (ev is None or ev.assessment is None) and pull_sqlite_snapshot():
+        db.expire_all()
+        ev = db.scalar(
+            select(ConjunctionEvent)
+            .options(
+                joinedload(ConjunctionEvent.run),
+                joinedload(ConjunctionEvent.object_a),
+                joinedload(ConjunctionEvent.object_b),
+                joinedload(ConjunctionEvent.element_a),
+                joinedload(ConjunctionEvent.element_b),
+                joinedload(ConjunctionEvent.assessment),
+            )
+            .where(ConjunctionEvent.id == event_id)
+        )
     if ev is None or ev.assessment is None:
         raise HTTPException(status_code=404, detail=f"ConjunctionEvent {event_id} not found")
     ensure_resource_access(ev.run.owner_id, user, f"ConjunctionEvent {event_id} not found")

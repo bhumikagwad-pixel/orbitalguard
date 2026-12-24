@@ -19,6 +19,7 @@ from orbitalguard_api.db.session import get_engine
 from orbitalguard_api.logging_utils import configure_logging
 from orbitalguard_api.routers import alerts, catalog, copilot, events, ops, runs, watchlists
 from orbitalguard_api.services.demo_seed import seed_direct_db
+from orbitalguard_api.services.state_sync import pull_sqlite_snapshot, push_sqlite_snapshot
 from orbitalguard_core.constants import ADVISORY_NOTICE, SOFTWARE_VERSION
 
 
@@ -41,9 +42,10 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     settings = get_settings()
     configure_logging(settings.log_level)
     if settings.database_url.startswith("sqlite"):
+        pull_sqlite_snapshot()
         _ensure_sqlite_columns(settings.database_url)
-    if settings.auto_seed_demo:
-        seed_direct_db(settings.database_url, only_if_empty=True)
+    if settings.auto_seed_demo and seed_direct_db(settings.database_url, only_if_empty=True):
+        push_sqlite_snapshot()
     yield
 
 

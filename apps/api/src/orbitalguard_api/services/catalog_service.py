@@ -22,6 +22,7 @@ def persist_ingestion_result(
     covariances: list[CovarianceRecord] | None = None,
     existing_source_id: uuid.UUID | None = None,
     owner_id: uuid.UUID | None = None,
+    source_id: uuid.UUID | None = None,
 ) -> DataSource:
     """Persist validated orbital objects, element sets, and immutable snapshot metadata."""
     cov_payload = [c.model_dump(mode="json") for c in covariances] if covariances else None
@@ -42,6 +43,7 @@ def persist_ingestion_result(
         source.status = "READY"
     else:
         source = DataSource(
+            id=source_id or uuid.uuid4(),
             source_type=source_type,
             source_name=result.source_name,
             format=result.source_format.value,

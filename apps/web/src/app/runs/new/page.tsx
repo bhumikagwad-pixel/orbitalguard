@@ -66,14 +66,14 @@ export default function NewRunPage() {
   }, [sourceId, sources]);
 
   useEffect(() => {
-    if (!activeRunId) return;
+    if (!activeRunId || progress?.status === "COMPLETED") return;
     return subscribeRunStream(activeRunId, (frame) => {
       setProgress(frame);
       if (frame.status === "COMPLETED") {
         setTimeout(() => router.push(`/runs/${activeRunId}`), 600);
       }
     });
-  }, [activeRunId, router]);
+  }, [activeRunId, progress?.status, router]);
 
   const sumWeights = Object.values(weights).reduce((a, b) => a + b, 0) || 1;
   const normalizedWeights: PrioritisationWeights = {
@@ -99,6 +99,9 @@ export default function NewRunPage() {
     onSuccess: (res) => {
       setActiveRunId(res.run_id);
       setProgress({ run_id: res.run_id, stage: res.stage, status: res.status });
+      if (res.status === "COMPLETED") {
+        setTimeout(() => router.push(`/runs/${res.run_id}`), 350);
+      }
     },
   });
 

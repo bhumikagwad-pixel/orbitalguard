@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -17,6 +18,11 @@ from orbitalguard_api.services.catalog_service import persist_ingestion_result
 from orbitalguard_api.services.run_service import create_queued_run, execute_screening_run
 from orbitalguard_core.ingestion import parse_cdm_covariances, parse_omm_json
 from orbitalguard_core.schemas import PrioritisationWeights
+
+DEMO_SOURCE_ID = uuid.UUID("11111111-1111-4111-8111-111111111101")
+DEMO_WATCHLIST_ID = uuid.UUID("22222222-2222-4222-8222-222222222201")
+DEMO_RULE_ID = uuid.UUID("33333333-3333-4333-8333-333333333301")
+DEMO_RUN_ID = uuid.UUID("44444444-4444-4444-8444-444444444401")
 
 
 def build_demo_dataset(base_epoch: datetime | None = None) -> tuple[str, str]:
@@ -168,6 +174,10 @@ def build_demo_dataset(base_epoch: datetime | None = None) -> tuple[str, str]:
 
 def seed_demo_records(db: Session) -> str:
     """Insert demo catalog snapshot, watchlist, alert rule, and initial run into an open session."""
+    existing_source = db.get(DataSource, DEMO_SOURCE_ID)
+    if existing_source is not None:
+        return str(DEMO_RUN_ID)
+
     omm_json, cdm_json = build_demo_dataset()
     ingestion = parse_omm_json(omm_json, source_name="orbitalguard_demo_snapshot")
     covs, _ = parse_cdm_covariances(cdm_json)
@@ -177,10 +187,12 @@ def seed_demo_records(db: Session) -> str:
         result=ingestion,
         source_type="demo_seed",
         covariances=covs,
+        source_id=DEMO_SOURCE_ID,
     )
     wl = db.scalar(select(Watchlist).where(Watchlist.name == "OrbitalGuard Demo Fleet"))
     if wl is None:
         wl = Watchlist(
+            id=DEMO_WATCHLIST_ID,
             name="OrbitalGuard Demo Fleet",
             description="Watched commercial payloads (6-digit + ISS demo)",
             norad_ids=[100001, 25544],
@@ -196,6 +208,7 @@ def seed_demo_records(db: Session) -> str:
     if rule is None:
         db.add(
             AlertRule(
+                id=DEMO_RULE_ID,
                 name="Critical Conjunction Triage",
                 watchlist_id=wl.id,
                 min_priority_score=50.0,
@@ -215,6 +228,7 @@ def seed_demo_records(db: Session) -> str:
             step_seconds=60,
             threshold_km=25.0,
         ),
+        run_id=DEMO_RUN_ID,
     )
     completed = execute_screening_run(db, run.id)
     return str(completed.id)
