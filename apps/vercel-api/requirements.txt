@@ -1,2 +1,0 @@
-orbitalguard-core @ git+https://github.com/bhumikagwad-pixel/orbitalguard.git@main#subdirectory=packages/orbitalguard_core
-orbitalguard-api @ git+https://github.com/bhumikagwad-pixel/orbitalguard.git@main#subdirectory=apps/api

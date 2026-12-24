@@ -1,0 +1,13 @@
+[project]
+name = "orbitalguard-vercel-api"
+version = "0.1.0"
+description = "Vercel Services Python entrypoint wrapper for OrbitalGuard."
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "orbitalguard-core",
+    "orbitalguard-api",
+]
+
+[tool.uv.sources]
+orbitalguard-core = { path = "../../packages/orbitalguard_core" }
+orbitalguard-api = { path = "../api" }
